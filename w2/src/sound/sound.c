@@ -20,8 +20,10 @@ u8int major, minor;
 u32int dma_physical_address;
 u8int *dma_buffer;
 
-static u16int sound_phase[NUM_NOTES];
 static u16int sound_noise_lfsr[NUM_NOTES];
+
+static void sb16_dma_program(void);
+static void sound_fill(u8int *dest, u32int count);
 
 const f64 NOTES[NUM_OCTAVES * OCTAVE_SIZE] = { // frequencies for notes C0 to B7
     // O1
@@ -125,10 +127,21 @@ const f64 NOTES[NUM_OCTAVES * OCTAVE_SIZE] = { // frequencies for notes C0 to B7
 
 #define TEST_FREQUENCY 440
 #define TEST_DURATION  1
+#define SAMPLES_PER_UNIT (SB16_SAMPLE_RATE / 40)        /* 40 units per second at 150 BPM = 551 */
 
-volatile u8int sb16_last_write_status = 0;
-volatile u32int sb16_write_attempts = 0;
-volatile u8int sb16_write_value = 0;
+static u32int samples_to_unit;                          // Number of samples per unit of time (1/40th of a second)
+
+volatile u8int sb16_last_write_status = 0;              // Last status read from the SB16 DSP
+volatile u32int sb16_write_attempts = 0;                // Number of attempts to write to the SB16 DSP
+volatile u8int sb16_write_value = 0;                    // Last value written to the SB16 DSP
+
+static u32int note_step[NUM_OCTAVES * OCTAVE_SIZE];     /* how far the phase moves per sample */
+static u32int sound_phase[NUM_NOTES];                   /* was u16int */
+static u32int voice_step[NUM_NOTES];                    /* current pitch of each channel */
+static bool   voice_active[NUM_NOTES];                  /* false = resting */
+
+static u32int fill_half;                                /* which half to refill next: 0 = first, 1 = second */
+static volatile bool music_playing;
 
 // Initialise a music track with the given sequence, length, and channel
 static void music_track_setup(
@@ -144,20 +157,67 @@ static void music_track_setup(
     track->channel = channel;
 }
 
+static const track_def_t SECTION_CHORUS[MUSIC_TRACK_COUNT] = { // define the chorus section of the song with its tracks
+    { CHORUS_MELODY,  CHORUS_MELODY_LENGTH  },     /* channel 0 */
+    { CHORUS_BASS,    CHORUS_BASS_LENGTH    },     /* channel 1 */
+    { CHORUS_HARMONY, CHORUS_HARMONY_LENGTH },     /* channel 2 */
+    { CHORUS_SNARE,   CHORUS_SNARE_LENGTH   },     /* channel 3 */
+};
+
+static const track_def_t SECTION_BRIDGE[MUSIC_TRACK_COUNT] = { // define the bridge section of the song with its tracks
+    { BRIDGE_MELODY,  BRIDGE_MELODY_LENGTH  },     /* channel 0 */
+    { BRIDGE_BASS,    BRIDGE_BASS_LENGTH    },     /* channel 1 */
+    { BRIDGE_HARMONY, BRIDGE_HARMONY_LENGTH },     /* channel 2 */
+    { BRIDGE_SNARE,   BRIDGE_SNARE_LENGTH   },     /* channel 3 */
+};
+
+static const track_def_t *const song[] = { SECTION_CHORUS, SECTION_CHORUS, SECTION_BRIDGE };
+static u32int song_index;
+
+// Load a section of the song into the music tracks, setting up each track with its sequence and length
+static void music_load_section(const track_def_t *s) {
+    for (u32int t = 0; t < MUSIC_TRACK_COUNT; t++)
+        music_track_setup(&music_tracks[t], s[t].sequence, s[t].length, t);
+}
+
+// Advance the music playback by one tick, updating the active notes and their durations
+void music_tick(void) {
+    /* section change: all four tracks total 512 units, so checking track 0 is enough */
+    if (music_tracks[0].position >= music_tracks[0].length &&
+        music_tracks[0].ticks_remaining == 0) {
+        song_index = (song_index + 1) % (sizeof(song) / sizeof(song[0]));
+        music_load_section(song[song_index]);
+    }
+
+    for (u32int t = 0; t < MUSIC_TRACK_COUNT; t++) {
+        struct MusicTrack *trk = &music_tracks[t];
+
+        if (trk->ticks_remaining == 0) {
+            const struct Note *n = &trk->sequence[trk->position++];
+
+            if (n->note == NOTE_NONE) voice_active[trk->channel] = false;      /* rest */
+            else {
+                voice_step[trk->channel]   = note_step[n->octave * OCTAVE_SIZE + n->note];
+                voice_active[trk->channel] = true;
+            }
+            trk->ticks_remaining = n->duration;
+        }
+        trk->ticks_remaining--;
+    }
+}
+
 // Initialise the music system
 void music_init() {
     // Initialise the music tracks with the predefined sequences
-    sound_wave(0, WAVE_NOISE);
-    sound_volume(0, 96);
+    sound_volume(0, 128);   // Set volume for melody channel
+    sound_volume(1, 128);   // Set volume for bass channel
+    sound_volume(2, 128);   // Set volume for harmony channel
+    sound_volume(3, 96);    // Set volume for snare channel
 
-    sound_wave(1, WAVE_NOISE);
-    sound_volume(1, 128);
-
-    sound_wave(2, WAVE_TRIANGLE);
-    sound_volume(2, 196);
-
-    sound_wave(3, WAVE_TRIANGLE);
-    sound_volume(3, 196);
+    sound_wave(0, WAVE_TRIANGLE);   /* melody */
+    sound_wave(1, WAVE_TRIANGLE);   /* bass */
+    sound_wave(2, WAVE_TRIANGLE);   /* harmony */
+    sound_wave(3, WAVE_NOISE);      /* snare */
 
     // Setup the music tracks with their respective sequences and channels
 
@@ -224,6 +284,10 @@ void sound_init() {
             sound_noise_lfsr[i] = 1;
         }
     }
+
+    for (u32int i = 0; i < NUM_OCTAVES * OCTAVE_SIZE; i++) {
+        note_step[i] = (u32int)(NOTES[i] * 4294967296.0 / SB16_SAMPLE_RATE + 0.5);
+    } // Precompute the step size for each note based on its frequency and the sample rate, stops notes from coming out flat, old code trunctated the Hz values
 
     music_init();
 }
@@ -361,7 +425,7 @@ bool sb16_init() {
 // Start playback of the Sound Blaster 16 device
 bool sb16_start_playback(void) {
     serial_write("[DEBUG] Entered sb16_start_playback\n");
-    u16int count = DMA_BUFFER_SIZE - 1;
+    u16int count = DMA_BUFFER_SIZE / 2 - 1; // The count is the number of samples to play, which is half the buffer size minus 1 because the SB16 expects a zero-based count
 
     if (!sb16_set_sample_rate(SB16_SAMPLE_RATE)) {
         serial_write("[FAIL] Sample rate\n");
@@ -439,13 +503,9 @@ bool sb16_dma_init(void) {
         dma_buffer[i] = 0x80;
     }
 
-    return true;
-}
+    sb16_dma_program(); // Program the DMA controller for playback
 
-// Handle the Sound Blaster 16 interrupt
-void sound_blaster_irq_handler(void) {
-    inb(SB16_DSP_READ_STAT); // Acknowledge 8-bit SB16 interrupt
-    pic_acknowledge(5);
+    return true;
 }
 
 // Free the DMA buffer allocated for Sound Blaster 16 playback
@@ -470,6 +530,19 @@ bool sb16_set_sample_rate(u16int rate) {
     return true;
 }
 
+// Handle the Sound Blaster 16 interrupt, refill the DMA buffer, and restart playback
+static void sb16_dma_program(void) {
+    outb(DMA_MASK, 0x04 | DMA_CHANNEL); // Mask the DMA channel
+    outb(DMA_MODE, 0x59 | DMA_CHANNEL); // Set the DMA mode for auto-initialize and single-cycle transfer
+    outb(DMA_CLEAR_FF, 0x00); // Clear the flip-flop
+    outb(DMA_ADDR, (u8int)(dma_physical_address & 0xFF)); // Write the address low
+    outb(DMA_ADDR, (u8int)((dma_physical_address >> 8) & 0xFF)); // Write the address high
+    outb(DMA_CLEAR_FF, 0x00); // Clear the flip-flop again
+    outb(DMA_COUNT, (u8int)((DMA_BUFFER_SIZE - 1) & 0xFF)); // Write count low
+    outb(DMA_COUNT, (u8int)(((DMA_BUFFER_SIZE - 1) >> 8) & 0xFF)); // Write count high
+    outb(DMA_PAGE, (u8int)(dma_physical_address >> 16)); // Write the page
+}
+
 // Generate a test tone for the Sound Blaster 16 device 
 static int sound_wave_sample(
     u8int channel,
@@ -487,7 +560,7 @@ static int sound_wave_sample(
                 return 64 - ((int)(phase - 32768) * 128 / 32768);
             }
 
-        case WAVE_SIN:  // Generate a sine wave sample
+        case WAVE_SIN: { // Generate a sine wave sample
             int x = phase < 32768u
                 ? (int)phase
                 : (int)phase - 65536;
@@ -495,8 +568,8 @@ static int sound_wave_sample(
             int abs_x = x < 0 ? -x : x;
 
             return (x * (32768 - abs_x)) / 4194304;
-        
-        case WAVE_NOISE: // Generate a noise sample using a linear feedback shift register (LFSR)
+        }
+        case WAVE_NOISE: {  // Generate a noise sample using a linear feedback shift register (LFSR)
             u16int feedback = (
                 sound_noise_lfsr[channel] ^
                 (sound_noise_lfsr[channel] >> 2) ^
@@ -509,7 +582,7 @@ static int sound_wave_sample(
                 (feedback << 15);
 
             return (sound_noise_lfsr[channel] & 1u) ? 64 : -64;
-        
+        }
 
         default:
             return 0;
@@ -561,4 +634,60 @@ void sound_render_buffer(void) {
 
         dma_buffer[i] = (u8int)(128 + amplitude);
     }
+}
+
+
+static void sound_fill(u8int *dest, u32int count) {
+    for (u32int i = 0; i < count; i++) {
+        if (++samples_to_unit >= SAMPLES_PER_UNIT) { samples_to_unit = 0; music_tick(); }
+
+        int mix = 0;
+        for (u8int ch = 0; ch < MUSIC_TRACK_COUNT; ch++) {
+            if (!voice_active[ch]) continue;
+            sound_phase[ch] += voice_step[ch];
+            int s = sound_wave_sample(ch, waves[ch], (u16int)(sound_phase[ch] >> 16));
+            mix += (s * (int)volumes[ch]) >> 8;          /* shifts, not /255: much cheaper */
+        }
+        mix = (mix * (int)volume_master) >> 8;
+        if (mix >  127) mix =  127;                      /* clamp before the cast */
+        if (mix < -128) mix = -128;
+        dest[i] = (u8int)(128 + mix);                    /* 128 = silence for unsigned 8-bit */
+    }
+}
+
+// Handle the Sound Blaster 16 interrupt, refill the DMA buffer, and restart playback
+void sound_blaster_irq_handler(void) {
+    inb(SB16_DSP_READ_STAT);                          /* acknowledge, so the card keeps going */
+    if (music_playing && dma_buffer) {
+        sound_fill(dma_buffer + fill_half * (DMA_BUFFER_SIZE / 2), DMA_BUFFER_SIZE / 2);
+        fill_half ^= 1;                               /* next interrupt refills the other half */
+    }
+    pic_acknowledge(5);
+}
+
+// Start playing music, initialising the music system and filling the DMA buffer for playback
+void music_play(void) {
+    if (music_playing) return;
+        for (u8int ch = 0; ch < MUSIC_TRACK_COUNT; ch++) {
+            sound_phase[ch] = 0;
+            voice_step[ch] = 0;
+            voice_active[ch] = false;
+        }
+    samples_to_unit = 0;
+    song_index = 0;
+    music_load_section(song[0]);
+    music_tick();                                   // load the first notes now
+    sound_fill(dma_buffer, DMA_BUFFER_SIZE);        // fill the whole buffer for the first time
+    fill_half = 0;
+    sb16_dma_program();
+    music_playing = true;
+    sb16_start_playback();
+}
+
+// Stop playing music, halting the DMA transfer and turning off the speaker
+void music_stop(void) {
+    music_playing = false;                          /* first, so the handler stops filling */
+    sb16_write(0xD0);                               /* halt the 8-bit DMA transfer */
+    sb16_write(SB16_DSP_SPEAKER_OFF);
+    outb(DMA_MASK, 0x04 | DMA_CHANNEL);             /* mask the DMA channel */
 }

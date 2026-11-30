@@ -378,6 +378,8 @@ struct MusicTrack {
     u8int channel;
 };
 
+typedef struct { const struct Note *sequence; u32int length; } track_def_t;
+
 extern volatile u32int sb16_debug_stage;
 extern volatile u8int sb16_last_write_status;
 extern volatile u32int sb16_write_attempts;
@@ -406,6 +408,7 @@ void sound_wave(u8int index, u8int wave); // Set the wave for a given index
 void sound_note_off(u8int index); // Turn off the note for a given index
 void sound_render_buffer(void); // Render the sound buffer for playback
 
+void sound_blaster_irq_handler(void); // Handle the Sound Blaster 16 interrupt
 void music_play(void); // Start playing the music
 void music_stop(void); // Stop playing the music
 void music_tick(); // Advance the music playback by one tick

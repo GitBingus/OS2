@@ -157,8 +157,9 @@ void kmain(u32int ebx) {
     if (!sb16_init()) kernel_panic("SB16 init failed");
     if (!sb16_dma_init()) kernel_panic("DMA init failed");
 
-    pic_unmask_irq(0);
-    pic_unmask_irq(1);
+    pic_unmask_irq(0); // Unmask PIT IRQ
+    pic_unmask_irq(1); // Unmask Keyboard IRQ
+    pic_unmask_irq(5); // Unmask Sound Blaster 16 IRQ
 
     __asm__ volatile("sti");
 

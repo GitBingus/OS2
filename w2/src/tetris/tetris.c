@@ -3,6 +3,7 @@
 #include "pit.h"
 #include "random.h"
 #include "pmm.h"
+#include "sound.h"
 
 #define SPLASH_LETTERS 6
 #define SPLASH_WIDTH   9
@@ -377,6 +378,7 @@ void tetris_init(void) {
     u32int last_drop = pit_get_ticks();
 
     srand(pit_get_ticks());
+    music_play();                                     /* start the music */
 
     tetris_piece_t piece;
     tetris_piece_init(&piece, rand_range(0, 6));   /* spawn a random piece */
