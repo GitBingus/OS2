@@ -14,6 +14,10 @@
 #define SPLASH_SPACING_CELLS     3     /* gap between title and prompt, in title cells */
 #define SPLASH_RAISE_PX          60    /* move the whole block up by this many pixels */
 
+#define GAMEOVER_TITLE_PCT    60     /* size of GAME / OVER, 100 = fill the width */
+#define GAMEOVER_PROMPT_PCT   80     /* size of PRESS ENTER */
+#define GAMEOVER_RAISE_PX     40     /* nudge the whole block upwards */
+
 static const u32int tetris_palette[16] = {   /* standard VGA colours */
     RGB(0,0,0),       RGB(0,0,170),     RGB(0,170,0),     RGB(0,170,170),
     RGB(170,0,0),     RGB(170,0,170),   RGB(170,85,0),    RGB(170,170,170),
@@ -26,6 +30,8 @@ static u32int tetris_lighten(u32int c, u32int percent);
 static u32int tetris_darken(u32int c, u32int percent);
 static void tetris_draw_block(u32int x, u32int y, u32int size, u32int colour);
 static bool tetris_try_move(const tetris_board_t *b, tetris_piece_t *p, int dx, int dy);
+static void show_game_over(void);
+static void splash_draw_text(const char *text, u32int cell, u32int y, int colour_index);
 
 static void tetris_layout(void) {
     u32int w = graphics_get_width();
@@ -353,6 +359,50 @@ static void tetris_piece_init(tetris_piece_t *p, int type) {
             p->tiles[y][x] = tetrominoes[type].tiles[y][x];
 }
 
+static void splash_draw_text(const char *text, u32int cell, u32int y, int colour_index) {
+    u32int len = 0;
+    while (text[len]) len++;
+    if (len == 0) return;                                  /* guards the unsigned underflow below */
+
+    u32int cols = len * 6 - 1;                             /* 5 columns per glyph + 1 gap */
+    u32int x0 = (graphics_get_width() - cols * cell) / 2;  /* centred on its own width */
+
+    for (u32int i = 0; i < len; i++) {
+        const splash_glyph_t *g = splash_find_glyph(text[i]);
+        u32int colour = (colour_index < 0)
+                      ? tetris_palette[(u32int)rand() % 15 + 1]
+                      : tetris_palette[colour_index];
+
+        for (u32int row = 0; row < 7; row++)
+            for (u32int col = 0; col < 5; col++) {
+                bool on = (g->rows[row] >> (4 - col)) & 1;
+                splash_draw_cell(x0 + (i * 6 + col) * cell, y + row * cell, cell, on, colour);
+            }
+    }
+}
+
+void show_game_over(void) {
+    display_clear();
+
+    u32int w = graphics_get_width();
+    u32int h = graphics_get_height();
+
+    u32int big   = (w / (23 + 8)) * GAMEOVER_TITLE_PCT  / 100;   /* "GAME" is 4*6-1 = 23 columns */
+    u32int small = (w / (65 + 8)) * GAMEOVER_PROMPT_PCT / 100;   /* "PRESS ENTER" is 11*6-1 = 65 */
+    if (big   < 3) big   = 3;
+    if (small < 3) small = 3;
+
+    u32int line_h  = 7 * big;
+    u32int gap     = 2 * big;                  /* between GAME and OVER */
+    u32int spacing = 3 * big;                  /* between OVER and the prompt */
+    u32int block_h = 2 * line_h + gap + spacing + 7 * small;
+
+    u32int top = (block_h < h) ? (h - block_h) / 2 : 0;        /* centre the whole block */
+    top = (top > GAMEOVER_RAISE_PX) ? top - GAMEOVER_RAISE_PX : 0;
+
+    splash_draw_text("GAME",        big,   top,                                  12);   /* bright red */
+    splash_draw_text("OVER",        big,   top + line_h + gap,                   12);
+}
 
 void tetris_init(void) {
     display_clear();
@@ -445,5 +495,6 @@ void tetris_init(void) {
         __asm__ volatile("hlt"); // halt until the next interrupt (keyboard, timer, etc.)
     }
 
-    // if it reaches here, the game is over -- return to shell
+    music_stop();
+    show_game_over();
 }
