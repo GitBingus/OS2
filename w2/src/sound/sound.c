@@ -23,7 +23,7 @@ u8int *dma_buffer;
 static u16int sound_phase[NUM_NOTES];
 static u16int sound_noise_lfsr[NUM_NOTES];
 
-const f64 NOTES[NUM_OCTAVES * OCTAVE_SIZE] = {
+const f64 NOTES[NUM_OCTAVES * OCTAVE_SIZE] = { // frequencies for notes C0 to B7
     // O1
     32.703195662574764,
     34.647828872108946,
@@ -126,6 +126,11 @@ const f64 NOTES[NUM_OCTAVES * OCTAVE_SIZE] = {
 #define TEST_FREQUENCY 440
 #define TEST_DURATION  1
 
+volatile u8int sb16_last_write_status = 0;
+volatile u32int sb16_write_attempts = 0;
+volatile u8int sb16_write_value = 0;
+
+// Initialise a music track with the given sequence, length, and channel
 static void music_track_setup(
     struct MusicTrack *track,
     const struct Note *sequence,
@@ -139,11 +144,11 @@ static void music_track_setup(
     track->channel = channel;
 }
 
+// Initialise the music system
 void music_init() {
     // Initialise the music tracks with the predefined sequences
     sound_wave(0, WAVE_NOISE);
     sound_volume(0, 96);
-    sound_note(0, OCTAVE_4, NOTE_A);
 
     sound_wave(1, WAVE_NOISE);
     sound_volume(1, 128);
@@ -185,18 +190,22 @@ void music_init() {
     );
 }
 
+// Update the music tracks, advancing their positions and updating the sound channels accordingly
 void sound_note(u8int index, u8int octave, u8int note) {
     notes[index] = (octave << 4) | note;
 }
 
+// Set the volume for a specific sound channel
 void sound_volume(u8int index, u8int v) {
     volumes[index] = v;
 }
 
+// Set the master volume for all sound channels
 void sound_master(u8int v) {
     volume_master = v;
 }
 
+// Set the waveform for a specific sound channel
 void sound_wave(u8int index, u8int wave) {
     waves[index] = wave;
 }
@@ -207,7 +216,7 @@ void sound_init() {
 
     for (u8int i = 0; i < NUM_NOTES; i++) {
         volumes[i] = 0;
-        notes[i] = 0;
+        notes[i] = (NOTE_NONE); // Set to NOTE_NONE
         waves[i] = WAVE_SQUARE;
         sound_noise_lfsr[i] = (u16int)(0xACE1u ^ (i * 0x1234u)); // Initialize LFSR with a non-zero value for each channel
 
@@ -219,6 +228,7 @@ void sound_init() {
     music_init();
 }
 
+// Wait for a short period of time
 static inline void io_wait(void) {
     outb(0x80, 0);
 }
@@ -227,6 +237,7 @@ static inline void io_wait(void) {
 bool sb16_reset(void) {
     outb(SB16_DSP_RESET, 1);
 
+    // spam io_wait() to allow a few microseconds of buffer space, gives sb16 times to 'catch up'
     io_wait();
     io_wait();
     io_wait();
@@ -249,10 +260,6 @@ bool sb16_reset(void) {
 }
 
 // Write a value to the Sound Blaster 16 device
-volatile u8int sb16_last_write_status = 0;
-volatile u32int sb16_write_attempts = 0;
-volatile u8int sb16_write_value = 0;
-
 bool sb16_write(u8int value) {
     u32int timeout = 100000;
 
@@ -305,6 +312,7 @@ bool sb16_get_version(u8int *major, u8int *minor) {
     return true;
 }
 
+// Write a command and parameter to the Sound Blaster 16 device
 bool sb16_write_command(u8int command, u8int parameter) {
     if (!sb16_write(command)) {
         return false;
@@ -317,16 +325,19 @@ bool sb16_write_command(u8int command, u8int parameter) {
     return true;
 }
 
+// Read a value from the Sound Blaster 16 mixer
 u8int sb16_mixer_read(u8int reg) {
     outb(SB16_MIXER_ADDR, reg);
     return inb(SB16_MIXER_DATA);
 }
 
+// Write a value to the Sound Blaster 16 mixer
 void sb16_mixer_write(u8int reg, u8int value) {
     outb(SB16_MIXER_ADDR, reg);
     outb(SB16_MIXER_DATA, value);
 }
 
+// Initialise the Sound Blaster 16 device
 bool sb16_init() {
     if (!sb16_reset()) {
         // Handle reset failure
@@ -339,7 +350,7 @@ bool sb16_init() {
     }
 
     // configure mixer settings, e.g., set master volume, enable channels, etc.
-    sb16_mixer_write(0x22, 0xAA); // Set master volume to maximum
+    sb16_mixer_write(0x22, 0xAA); // Set master volume to about 50%
     sb16_mixer_write(0x24, 0xFF); // Enable all channels
 
     // reports if initialization was successful or not
@@ -347,6 +358,7 @@ bool sb16_init() {
     return true;
 }
 
+// Start playback of the Sound Blaster 16 device
 bool sb16_start_playback(void) {
     serial_write("[DEBUG] Entered sb16_start_playback\n");
     u16int count = DMA_BUFFER_SIZE - 1;
@@ -387,6 +399,7 @@ bool sb16_start_playback(void) {
     return true;
 }
 
+// Free the DMA buffer allocated for Sound Blaster 16 playback
 bool sb16_dma_init(void) {
     // Allocate a DMA buffer
     dma_buffer = (u8int *)pmm_alloc_dma_frames(DMA_PAGE_COUNT);
@@ -429,11 +442,13 @@ bool sb16_dma_init(void) {
     return true;
 }
 
+// Handle the Sound Blaster 16 interrupt
 void sound_blaster_irq_handler(void) {
     inb(SB16_DSP_READ_STAT); // Acknowledge 8-bit SB16 interrupt
     pic_acknowledge(5);
 }
 
+// Free the DMA buffer allocated for Sound Blaster 16 playback
 void sb16_dma_free(void) {
     if (dma_buffer) {
         pmm_free_dma_frames((u32int)dma_buffer, DMA_PAGE_COUNT);
@@ -481,7 +496,7 @@ static int sound_wave_sample(
 
             return (x * (32768 - abs_x)) / 4194304;
         
-        case WAVE_NOISE: 
+        case WAVE_NOISE: // Generate a noise sample using a linear feedback shift register (LFSR)
             u16int feedback = (
                 sound_noise_lfsr[channel] ^
                 (sound_noise_lfsr[channel] >> 2) ^
@@ -501,6 +516,7 @@ static int sound_wave_sample(
     }
 }
 
+// Render the sound buffer for the Sound Blaster 16 device
 void sound_render_buffer(void) {
     if (dma_buffer == NULL) {
         return;
