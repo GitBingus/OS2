@@ -77,12 +77,12 @@ How to play:
 There are 7 differently shaped blocks, called Tetrominoes, that can be rotated in order to fit into spaces, if possible. When 1 row is fully filled out,
     the matrix will erase that row. The game finishes when no more blocks can be filled onto the screen.
 
-UP KEY:     Rotate 90 deg clockwise
-LEFT KEY:   Moves tetromino left one row
-RIGHT KEY:  Moves tetromino right one row
-DOWN KEY:   Moves tetromino down one column, hold down to massively increase gravity
+- UP KEY:     Rotate 90 deg clockwise,
+- LEFT KEY:   Moves tetromino left one row,
+- RIGHT KEY:  Moves tetromino right one row,
+- DOWN KEY:   Moves tetromino down one column, hold down to massively increase gravity,
+- BACKSPACE:  Quit game
 
-BACKSPACE:  Quit game
 ---
 
 ## Screenshots & Development
@@ -232,50 +232,6 @@ qemu-system-i386 -cdrom os.iso -boot d -m 32
 
 ---
 
-## Project Structure
-
-The repository is organised into three main development stages:
-
-```text
-OS2/
-│
-├── w0/                 # Worksheet 0
-│
-├── w1/                 # Worksheet 1
-│
-└── w2/                 # Main operating system
-    │
-    ├── drivers/        # Hardware drivers and utilities
-    │
-    ├── include/        # Shared header files
-    │
-    ├── iso/            # Bootable ISO configuration
-    │
-    ├── src/
-    │   │
-    │   ├── framebuffer/ # VGA and graphical framebuffer
-    │   ├── tui/         # Terminal user interface
-    │   ├── gdt/         # Global Descriptor Table
-    │   ├── interrupts/  # Interrupt handling
-    │   ├── keyboard/    # Keyboard driver
-    │   ├── memory/      # Memory management
-    │   ├── pic/         # Programmable Interrupt Controller
-    │   ├── pit/         # Programmable Interval Timer
-    │   ├── input/       # Input handling
-    │   ├── shell/       # Command-line interface
-    │   │
-    │   ├── loader.asm   # Kernel entry point
-    │   ├── kmain.c      # Kernel initialisation
-    │   └── link.ld      # Linker script
-    │
-    ├── Makefile
-    └── os.iso
-```
-
-*The directory structure may evolve as development continues.*
-
----
-
 ## Development Goals
 
 OS2 is an ongoing project. The broader aim is to develop an increasingly capable operating system while learning how its individual components interact.
@@ -321,6 +277,7 @@ In the long distant future, i would like to add:
 - [Sortix](https://sortix.org/)
 - [Many Wikipedia pages, but mainly](https://en.wikipedia.org/wiki/X86#32-bit)
 - [JDH - I made an entire OS that only runs Tetris](https://www.youtube.com/watch?v=FaILnmUYS_U&t=793s)
+- [The TETRIS wiki](https://tetris.com)
 
 ---
 
