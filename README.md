@@ -56,22 +56,33 @@ OS2 includes multiple display approaches, with a display abstraction intended to
 
 A Tetris implementation developed as an application running within OS2.
 
-Planned and implemented game features include:
+Game features include:
 
-- Tetromino generation and rotation.
-- Piece movement and collision detection.
-- Gravity and piece locking.
-- Line clearing and scoring.
-- Graphical board rendering.
-- Keyboard controls.
-- Splash screen and game interface.
+- Tetromino generation and rotation
+- Piece movement and collision detection
+- Gravity and piece locking
+- Line clearing and scoring
+- Graphical board rendering
+- Keyboard controls
+- Splash screen and game interface
+- Fully functional game music system using Sound Blaster 16 emulation
+- Custom beginning and end splashscreens
 
-### TO COME
+Brief History:
 
-- Sound
-- Scoring
-- Splash-screen and end-screen
+Tetris is a video game developed in USSR-occupied Russia by Software Developer Alexey Pajitnov in 1984 whilst working on the Electronica 60 Computer.
 
+How to play:
+
+There are 7 differently shaped blocks, called Tetrominoes, that can be rotated in order to fit into spaces, if possible. When 1 row is fully filled out,
+    the matrix will erase that row. The game finishes when no more blocks can be filled onto the screen.
+
+UP KEY:     Rotate 90 deg clockwise
+LEFT KEY:   Moves tetromino left one row
+RIGHT KEY:  Moves tetromino right one row
+DOWN KEY:   Moves tetromino down one column, hold down to massively increase gravity
+
+BACKSPACE:  Quit game
 ---
 
 ## Screenshots & Development
