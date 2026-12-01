@@ -272,7 +272,7 @@ void sound_wave(u8int index, u8int wave) {
 
 // Initialise the sound system
 void sound_init() {
-    volume_master = 125; // apply master volume, 125 is about half
+    volume_master = 45; // apply master volume, 125 is about half
 
     for (u8int i = 0; i < NUM_NOTES; i++) {
         volumes[i] = 0;

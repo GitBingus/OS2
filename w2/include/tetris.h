@@ -1,22 +1,6 @@
 #ifndef TETRIS_H
 #define TETRIS_H
 
-/*
-Milestone	Objective
-1	        Board representation and tetromino definitions
-2	        Piece movement and collision detection
-3	        Rotation
-4	        Gravity and piece locking
-5	        Line clearing and scoring
-6	        Text-mode rendering
-7	        Keyboard integration
-8	        Game loop and pause functionality
-9	        PC speaker audio
-10	        Levels, next-piece preview and polish
-11	        Graphical rendering
-12	        More sophisticated audio
-*/
-
 #include "keyboard.h"
 #include "types.h"
 #include "tui.h"

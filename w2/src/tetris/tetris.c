@@ -9,14 +9,14 @@
 #define SPLASH_WIDTH   9
 #define SPLASH_HEIGHT  9
 
-#define SPLASH_TITLE_SCALE_PCT   70    /* TETRIS size: 100 = fill the screen width, lower = smaller */
-#define SPLASH_PROMPT_SCALE_PCT  100   /* PRESS ENTER size, same scale */
-#define SPLASH_SPACING_CELLS     3     /* gap between title and prompt, in title cells */
-#define SPLASH_RAISE_PX          60    /* move the whole block up by this many pixels */
+#define SPLASH_TITLE_SCALE_PCT      70    /* TETRIS size: 100 = fill the screen width, lower = smaller */
+#define SPLASH_PROMPT_SCALE_PCT     100   /* PRESS ENTER size, same scale */
+#define SPLASH_SPACING_CELLS        3     /* gap between title and prompt, in title cells */
+#define SPLASH_RAISE_PX             60    /* move the whole block up by this many pixels */
 
-#define GAMEOVER_TITLE_PCT    60     /* size of GAME / OVER, 100 = fill the width */
-#define GAMEOVER_PROMPT_PCT   80     /* size of PRESS ENTER */
-#define GAMEOVER_RAISE_PX     40     /* nudge the whole block upwards */
+#define GAMEOVER_TITLE_PCT          60     /* size of GAME / OVER, 100 = fill the width */
+#define GAMEOVER_PROMPT_PCT         80     /* size of PRESS ENTER */
+#define GAMEOVER_RAISE_PX           40     /* nudge the whole block upwards */
 
 static const u32int tetris_palette[16] = {   /* standard VGA colours */
     RGB(0,0,0),       RGB(0,0,170),     RGB(0,170,0),     RGB(0,170,170),
@@ -33,6 +33,7 @@ static bool tetris_try_move(const tetris_board_t *b, tetris_piece_t *p, int dx, 
 static void show_game_over(void);
 static void splash_draw_text(const char *text, u32int cell, u32int y, int colour_index);
 
+// Draws the splash screen with the title and prompt
 static void tetris_layout(void) {
     u32int w = graphics_get_width();
     u32int h = graphics_get_height();
@@ -42,6 +43,7 @@ static void tetris_layout(void) {
     board_y   = (h - HEIGHT * cell_size) / 2;
 }
 
+// Draws a single cell of the Tetris board at the specified column and row with the given colour index
 static void tetris_draw_cell(int cx, int cy, unsigned char colour_index) {
     if (cx < 0 || cx >= WIDTH || cy < 0 || cy >= HEIGHT) return;
 
@@ -60,6 +62,7 @@ static void tetris_draw_cell(int cx, int cy, unsigned char colour_index) {
     tetris_draw_block(x + 1, y + 1, cell_size - 2, tetris_palette[colour_index & 0x0F]);
 }
 
+// Draws a single block of the Tetris piece at the specified pixel coordinates with the given size and colour
 static void tetris_draw_block(u32int x, u32int y, u32int size, u32int colour) {
     u32int bevel = size / 8;
     if (bevel < 2) bevel = 2;
@@ -67,15 +70,14 @@ static void tetris_draw_block(u32int x, u32int y, u32int size, u32int colour) {
     u32int light = tetris_lighten(colour, 45);
     u32int dark  = tetris_darken(colour, 45);
 
-    display_draw_rect(x, y, size, size, colour);                          /* face */
-
-    display_draw_rect(x, y, size, bevel, light);                          /* top highlight */
-    display_draw_rect(x, y, bevel, size, light);                          /* left highlight */
-
-    display_draw_rect(x, y + size - bevel, size, bevel, dark);            /* bottom shadow */
-    display_draw_rect(x + size - bevel, y, bevel, size, dark);            /* right shadow */
+    display_draw_rect(x, y, size, size, colour);                      /* face */
+    display_draw_rect(x, y, size, bevel, light);                      /* top highlight */
+    display_draw_rect(x, y, bevel, size, light);                      /* left highlight */
+    display_draw_rect(x, y + size - bevel, size, bevel, dark);        /* bottom shadow */
+    display_draw_rect(x + size - bevel, y, bevel, size, dark);        /* right shadow */
 }
 
+// Blends a colour towards white (percent 0-100)
 static u32int tetris_lighten(u32int c, u32int percent) {
     u32int r = RGB_RED(c)   + (255 - RGB_RED(c))   * percent / 100;
     u32int g = RGB_GREEN(c) + (255 - RGB_GREEN(c)) * percent / 100;
@@ -91,6 +93,7 @@ static u32int tetris_darken(u32int c, u32int percent) {
     return RGB(r, g, b);
 }
 
+// Finds the glyph for a given character in the splash_glyphs array, returning a pointer to the glyph or a blank glyph if not found
 static const splash_glyph_t *splash_find_glyph(char c) {
     u32int count = sizeof(splash_glyphs) / sizeof(splash_glyphs[0]);
 
@@ -100,6 +103,7 @@ static const splash_glyph_t *splash_find_glyph(char c) {
     return &splash_glyphs[count - 1];          /* fall back to the blank ' ' entry */
 }
 
+// Draws a single cell of the splash screen at the specified pixel coordinates with the given size, on/off state, and colour
 static void splash_draw_cell(u32int x, u32int y, u32int size, bool on, u32int colour) {
     if (size < 3) return;                      /* need size - 2 > 0 */
 
@@ -110,6 +114,7 @@ static void splash_draw_cell(u32int x, u32int y, u32int size, bool on, u32int co
     }
 }
 
+// Draws the splash screen with the title and prompt, centering them on the screen and applying scaling and spacing
 void show_splashscreen(void) {
     const tetris_splashscreen_t *ss = &tetris_splashscreen;
     const char *text = "PRESS ENTER TO BEGIN";
@@ -185,7 +190,7 @@ void show_splashscreen(void) {
     }
 }
 
-
+// Waits for the user to press Enter before starting the game, checking for keyboard events in a loop
 static void tetris_wait_for_start(void) {
     keyboard_event_t event;
     
@@ -200,6 +205,7 @@ static void tetris_wait_for_start(void) {
     }
 }
 
+// Draws the "Game Over" screen with the title and prompt, centering them on the screen and applying scaling and spacing
 void show_play_prompt(void) {
     const char *prompt = "PRESS ENTER TO PLAY";
     unsigned int length = 19;
@@ -220,6 +226,7 @@ void show_play_prompt(void) {
     }
 }
 
+// Waits for the user to press Enter before starting the game, checking for keyboard events in a loop
 void tetris_board_clear(tetris_board_t *board, unsigned int y) {
     if (y >= HEIGHT)
     return;
@@ -273,6 +280,7 @@ bool tetris_board_full(const tetris_board_t *board, unsigned int y) {
     return true; // if the whole row is full
 }
 
+// Initialises the Tetris board by clearing all cells
 void tetris_board_init(tetris_board_t *board) {
     for (unsigned int y = 0; y < HEIGHT; y++) {
         for (unsigned int x = 0; x < WIDTH; x++) {
@@ -281,13 +289,14 @@ void tetris_board_init(tetris_board_t *board) {
     }
 }
 
+// Renders the Tetris board on the screen by drawing each cell with its corresponding colour
 void tetris_board_render(const tetris_board_t *board) {
     for (int y = 0; y < HEIGHT; y++)
         for (int x = 0; x < WIDTH; x++)
             tetris_draw_cell(x, y, board->cells[y][x]);
 }
 
-
+// Renders the border around the Tetris board on the screen
 void tetris_board_render_border(void) {
     u32int w = WIDTH * cell_size;
     u32int h = HEIGHT * cell_size;
@@ -299,7 +308,7 @@ void tetris_board_render_border(void) {
     display_draw_rect(board_x + w + 1, board_y - 3, 2, h + 6, white);   /* right */
 }
 
-
+// Renders the current Tetris piece on the screen by drawing each of its occupied tiles with the corresponding colour
 void tetris_piece_render(tetris_piece_t *piece) {
     for (int y = 0; y < 4; y++) {
         for (int x = 0; x < 4; x++) {
@@ -309,6 +318,7 @@ void tetris_piece_render(tetris_piece_t *piece) {
     }
 }
 
+// Loads the predefined mosaic pattern into the Tetris board, filling each cell with the corresponding value from the TETRIS_MOSAIC array
 void tetris_board_load_mosaic(tetris_board_t *board) {
     for (unsigned int y = 0; y < HEIGHT; y++) {
         for (unsigned int x = 0; x < WIDTH; x++) {
@@ -317,6 +327,7 @@ void tetris_board_load_mosaic(tetris_board_t *board) {
     }
 }
 
+// Checks whether the current Tetris piece can fit in its current position on the board without colliding with existing blocks or going out of bounds
 bool tetris_piece_fits(const tetris_board_t *board, const tetris_piece_t *piece) {
     for (int y = 0; y < 4; y++) {
         for (int x = 0; x < 4; x++) {
@@ -333,6 +344,7 @@ bool tetris_piece_fits(const tetris_board_t *board, const tetris_piece_t *piece)
     return true;
 }
 
+// Attempts to move the current Tetris piece by the specified delta x and delta y, checking if the new position is valid and updating the piece's position if it is
 static bool tetris_try_move(const tetris_board_t *b, tetris_piece_t *p, int dx, int dy) {
     tetris_piece_t moved = *p;
     moved.x += dx;
@@ -342,12 +354,14 @@ static bool tetris_try_move(const tetris_board_t *b, tetris_piece_t *p, int dx, 
     return true;
 }
 
+// Rotates the current Tetris piece 90 degrees clockwise, checking if the new orientation is valid and updating the piece's tiles if it is
 static void tetris_rotate_ttm(const u8int src[4][4], u8int dst[4][4]) {
     for (int y = 0; y < 4; y++)
         for (int x = 0; x < 4; x++)
             dst[x][3 - y] = src[y][x];
 }
 
+// Initializes a new Tetris piece with the specified type, setting its initial position and copying the corresponding tile pattern from the tetrominoes array
 static void tetris_piece_init(tetris_piece_t *p, int type) {
     p->type = type; // set the type of the piece
     p->x = 3;       // start in the middle of the board
@@ -359,6 +373,7 @@ static void tetris_piece_init(tetris_piece_t *p, int type) {
             p->tiles[y][x] = tetrominoes[type].tiles[y][x];
 }
 
+// Draws text on the splash screen, using the specified cell size and colour
 static void splash_draw_text(const char *text, u32int cell, u32int y, int colour_index) {
     u32int len = 0;
     while (text[len]) len++;
@@ -381,6 +396,7 @@ static void splash_draw_text(const char *text, u32int cell, u32int y, int colour
     }
 }
 
+// Displays the "Game Over" screen, clearing the display and rendering the "GAME" and "OVER" text in the center of the screen with appropriate scaling and spacing
 void show_game_over(void) {
     display_clear();
 
@@ -404,6 +420,7 @@ void show_game_over(void) {
     splash_draw_text("OVER",        big,   top + line_h + gap,                   12);
 }
 
+// Initialises the Tetris game, setting up the display, board, and game loop, and handling user input for moving and rotating pieces, as well as clearing lines and checking for game over conditions
 void tetris_init(void) {
     display_clear();
     show_splashscreen();

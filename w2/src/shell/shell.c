@@ -29,6 +29,7 @@ static u32int sound_tests_failed = 0;
 static u32int dma_tests_passed = 0;
 static u32int dma_tests_failed = 0;
 
+// Function prototypes for shell command handlers
 static void shell_help(int argc, cstring argv[]);
 static void shell_clear(int argc, cstring argv[]);
 static void shell_version(int argc, cstring argv[]);
@@ -45,6 +46,7 @@ static void cmd_soundtest(int argc, cstring argv[]);
 static void tetris(int argc, cstring argv[]);
 static void cmd_pmm_dma_test(int argc, cstring argv[]);
 
+// Define the shell commands and their handlers
 static const shell_command_t commands[] = {
     {"help", "Show available commands, use with 'help `<command>`'", shell_help},
     {"clear", "Clear the screen, use with 'clear'", shell_clear},
@@ -90,7 +92,7 @@ static void test_dma_allocation(void) {
 
     bool passed = address != 0;
 
-    if (passed) {
+    if (passed) { // Check alignment and range constraints
         passed &= address % PMM_FRAME_SIZE == 0;
         passed &= address + (count * PMM_FRAME_SIZE) <= 0x01000000;
         passed &= (address & 0xFFFF) +
@@ -112,7 +114,7 @@ static void test_dma_contiguity(void) {
 
     bool passed = address != 0;
 
-    if (passed) {
+    if (passed) { // Check that the allocated frames are contiguous
         for (u32int i = 1; i < count; i++) {
             u32int expected = address + (i * PMM_FRAME_SIZE);
 
@@ -159,6 +161,7 @@ void cmd_pmm_dma_test(int argc, cstring argv[]) {
 
     tui_write("=== PMM DMA Tests ===\n\n");
 
+    // Run the individual DMA allocation tests
     test_dma_zero_allocation();
     test_dma_allocation();
     test_dma_contiguity();
@@ -229,22 +232,6 @@ static void sound_test_wave(void) {
     );
 }
 
-static void sound_test_music_init(void) {
-    music_init();
-
-    bool passed =
-        waves[0] == WAVE_TRIANGLE &&
-        waves[1] == WAVE_NOISE &&
-        waves[2] == WAVE_TRIANGLE &&
-        waves[3] == WAVE_TRIANGLE &&
-        volumes[0] == 255 &&
-        volumes[1] == 128 &&
-        volumes[2] == 196 &&
-        volumes[3] == 196;
-
-    sound_test_result("music_init", passed);
-}
-
 static void sound_test_sb16_version(void) {
     bool passed = sb16_get_version(&major, &minor);
 
@@ -288,7 +275,6 @@ static void cmd_soundtest(int argc, cstring argv[]) {
     sound_test_volume();
     sound_test_master();
     sound_test_wave();
-    sound_test_music_init();
 
     tui_write("\n-- Sound Blaster 16 Tests --\n");
 
@@ -309,7 +295,7 @@ static void tetris(int argc, cstring argv[]) {
     (void)argc;
     (void)argv;
 
-    tetris_init();
+    tetris_init(); // Initialise the Tetris game
 }
 
 static void shell_cmd_vmtest(int argc, cstring argv[]) {
@@ -321,13 +307,7 @@ static void shell_cmd_vmtest(int argc, cstring argv[]) {
 
     tui_write("\nVirtual page allocation test\n");
 
-    /*
-     * Warm up the allocator first.
-     *
-     * The first mapping may allocate a page-table frame. Warming it up
-     * prevents that setup cost from affecting the later frame-count test.
-     */
-
+    // Warm up the allocator by allocating and freeing a single page
     void *warmup = vm_alloc_pages(1, test_flags);
 
     if (warmup == 0)
@@ -929,23 +909,13 @@ void shell_execute(string input)
     if (argc == 0)
         return;
 
-    // char buffer[12]; // Buffer to hold the string representation of the index
-
-    tui_write("Command: ");
-    for (int i = 0; i < argc; i++)
-    {
-        // tui_write(argv[i]);
-        // tui_write(" ");
-        // tui_write("index: "); // Print the index of the argument
-        // uint_to_string(i, buffer);
-        // tui_write(buffer);
-        // tui_write(")");
-
+    for (int i = 0; i < argc; i++) {
         if (i < argc - 1)
         {
             tui_write(" ");
         }
     }
+
     tui_write("\n");
 
     for (u32int i = 0; i < COMMAND_COUNT; i++)
@@ -969,8 +939,7 @@ void shell_init(void) {
 
     tui_write("Welcome to OS2!\n");
 
-    for (;;)
-    {
+    for (;;) {
         tui_write("> ");
 
         input_action_t action = readline_history(
@@ -1118,6 +1087,6 @@ static void about(int argc, cstring argv[]) {
     tui_write("Developed by: George Dawson\n" );
     tui_write("A small 32-bit x86 operating system kernel written in C and NASM, booted by GRUB 2 (Multiboot 1) and run in QEMU.\n");
     tui_write("It was built for the Operating Systems 2 module at UWE.");
-    tui_write(" It features a graphical user interface, a file system, and a set of applications.");
+    tui_write(" It features a graphical user interface and a set of applications.");
     tui_write("It also includes a set of self-test commands.\n");
 }

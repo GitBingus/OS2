@@ -1,4 +1,3 @@
-
 #include "types.h"
 #include "multiboot.h"
 #include "gdt.h"
@@ -10,32 +9,13 @@
 #include "paging.h"
 #include "pit.h"
 #include "heap.h"
-#include "tetrominoes.h"
 #include "graphics.h"
 #include "display.h"
 #include "font.h"
 #include "sound.h"
 
-/*
-    Kernel panic: display an error and halt.
-    
-    Interrupts are disabled to prevent hardware IRQs
-    from continuing after a fatal error.
-*/
 
-void tetromino_debug(const tetromino_t *tetromino) {
-    for (int y = 0; y < 4; y++) {
-        for (int x = 0; x < 4; x++) {
-            if (tetromino->tiles[y][x]) {
-                serial_write("[]");
-            } else {
-                serial_write("  ");
-            }
-        }
-        serial_write("\n");
-    }
-}
-
+// Kernel panic handler
 static void kernel_panic(const char *message) {
     __asm__ volatile("cli");
 
@@ -48,13 +28,7 @@ static void kernel_panic(const char *message) {
     }
 }
 
-/*
- * Main kernel entry point.
- *
- * EBX contains the physical address of the Multiboot
- * information structure supplied by GRUB.
- */
-
+// Kernel entry point
 void kmain(u32int ebx) {
     __asm__ volatile("cli");
 

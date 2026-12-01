@@ -1,7 +1,7 @@
 #ifndef SHELL_H
 #define SHELL_H
 
-#define VERSION (cstring)"0.1"
+#define VERSION (cstring)"1.0.0" // Version of the shell
 
 #include "kstring.h"
 
