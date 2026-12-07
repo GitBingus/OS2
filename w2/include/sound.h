@@ -86,8 +86,8 @@ struct NoteActive {
 
 #define CHORUS_MELODY_LENGTH (sizeof(CHORUS_MELODY) / sizeof(CHORUS_MELODY[0]))
 static const struct Note CHORUS_MELODY[] = {
-    // CHORUS MELODY
-    { OCTAVE_5, NOTE_E,     16 },
+    // CHORUS MELODY -- the notes are laid out in a way that they can be played in parallel with the bass and harmony tracks
+    { OCTAVE_5, NOTE_E,     16 }, // the first note of the chorus melody is E in the 5th octave, played for a duration of 16 ticks
     { OCTAVE_4, NOTE_B,      8 },
     { OCTAVE_5, NOTE_C,      8 },
     { OCTAVE_5, NOTE_D,     16 },
@@ -235,7 +235,7 @@ static const struct Note BRIDGE_BASS[] = {
 
 #define CHORUS_HARMONY_LENGTH (sizeof(CHORUS_HARMONY) / sizeof(CHORUS_HARMONY[0]))
 static const struct Note CHORUS_HARMONY[] = {
-    // CHORUS HARMONY
+    // CHORUS HARMONY -- the harmony track is designed to complement the melody and bass tracks, providing a richer sound
     { OCTAVE_5, NOTE_NONE,  16 },
     { OCTAVE_4, NOTE_AF,     8 },
     { OCTAVE_4, NOTE_A,      8 },
@@ -287,7 +287,7 @@ static const struct Note CHORUS_HARMONY[] = {
 };
 
 #define BRIDGE_HARMONY_LENGTH (sizeof(BRIDGE_HARMONY) / sizeof(BRIDGE_HARMONY[0]))
-static const struct Note BRIDGE_HARMONY[] = {
+static const struct Note BRIDGE_HARMONY[] = { // BRIDGE HARMONY -- the harmony track for the bridge section, designed to complement the melody and bass tracks
     { OCTAVE_4, NOTE_C,     32 },
     { OCTAVE_3, NOTE_A,     32 },
     { OCTAVE_3, NOTE_B,     32 },
@@ -325,14 +325,14 @@ static const struct Note BRIDGE_HARMONY[] = {
     SNARE_AND
 
 #define CHORUS_SNARE_LENGTH (sizeof(CHORUS_SNARE) / sizeof(CHORUS_SNARE[0]))
-static const struct Note CHORUS_SNARE[] = {
+static const struct Note CHORUS_SNARE[] = { // CHORUS SNARE -- the snare track provides a rhythmic backbone to the music, complementing the melody, bass, and harmony tracks
+    SNARE_MEASURE, // The snare hits on the "measure" of the beat, providing a steady rhythm that drives the track forward
     SNARE_MEASURE,
     SNARE_MEASURE,
-    SNARE_MEASURE,
+    SNARE_AND, // The snare hits on the "and" of the beat, providing a syncopated rhythm that adds interest to the track
     SNARE_AND,
     SNARE_AND,
-    SNARE_AND,
-    SNARE_EIGTH,
+    SNARE_EIGTH, // The snare hits on the "eighth" note, providing a quick accent that adds to the rhythmic complexity of the track
     SNARE_EIGTH,
     SNARE_MEASURE,
     SNARE_MEASURE,
@@ -345,7 +345,7 @@ static const struct Note CHORUS_SNARE[] = {
 };
 
 #define BRIDGE_SNARE_LENGTH (sizeof(BRIDGE_SNARE) / sizeof(BRIDGE_SNARE[0]))
-static const struct Note BRIDGE_SNARE[] = {
+static const struct Note BRIDGE_SNARE[] = { // BRIDGE SNARE -- the snare track for the bridge section, designed to complement the melody and harmony tracks
     SNARE_MEASURE,
     SNARE_MEASURE,
     SNARE_MEASURE,
