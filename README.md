@@ -61,7 +61,7 @@ Game features include:
 - Tetromino generation and rotation
 - Piece movement and collision detection
 - Gravity and piece locking
-- Line clearing and scoring
+- Line clearing
 - Graphical board rendering
 - Keyboard controls
 - Splash screen and game interface
@@ -109,11 +109,11 @@ This screenshot shows the time my paging and memory allocations all worked succe
 
 ![PIT Testing](images/Screenshot%202026-11-17%20130214.png "PIT Testing")
 
-Here is a screenshot of me validating my newly implemented PIT, or Programmable Interval Timer. This system is responsible for keeping track of CPU ticks, as well as for scheduling, sleeping and interrupts. Here we can see it working fine.
+Here is a screenshot of me validating my newly implemented PIT, or Programmable Interval Timer. This system is responsible for keeping track of CPU ticks, as well as for timekeeping, sleeping and interrupts. Here we can see it working fine.
 
 ![Memory Testing](images/Screenshot%202026-11-19%20130500.png "Memory Testing")
 
-Here we can see me validating my new VMM, or Virtual Memory Manager system using the new `vmtest` command in the shell. The VMM works in conjunction with the PMM, or Physical Memory Manager, to map fake virtual addresses to those physical frames so each program gets its own isolated, continuous address space.
+Here we can see me validating my new VMM, or Virtual Memory Manager system using the new `vmtest` command in the shell. The VMM works in conjunction with the PMM, or Physical Memory Manager, to map fake virtual addresses to those physical frames so each program gets the groundwork for future isolation to a continuous address space.
 
 ![First go at GPU rendering](images/Screenshot%202026-11-20%20133844.png "First go at GPU rendering")
 
